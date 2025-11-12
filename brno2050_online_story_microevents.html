@@ -1,0 +1,361 @@
+
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Brno 2050 — Online (příběh + mikro‑eventy)</title>
+<style>
+  :root{ --bg1:#0b1220; --bg2:#0e1420; --bg3:#0a101a; --panel:#121a2a; --card:#1b2740; --border:#22304e; --inner:#101827; --accent:#4dd0e1; --accent2:#39c; --accent3:#174; --text:#e9eef6; --muted:#9fb3c8; }
+  *{box-sizing:border-box}
+  body{ margin:0; color:var(--text); background:linear-gradient(180deg,var(--bg1) 0%,var(--bg2) 60%,var(--bg3) 100%); font-family:Inter, Segoe UI, Arial, sans-serif; }
+  header{ position:relative; z-index:1; display:flex; gap:16px; align-items:center; padding:16px 20px; background:linear-gradient(90deg,rgba(16,26,44,.9),rgba(16,26,44,.55)); border-bottom:1px solid var(--border); }
+  header h1{margin:0;font-size:20px;letter-spacing:0.3px}
+  header .sub{color:var(--muted);font-size:12px}
+  .layout{position:relative; z-index:1; display:grid;grid-template-columns:320px 1fr;gap:16px;padding:16px}
+  @media(max-width:980px){.layout{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;box-shadow:0 0 0 1px var(--inner) inset}
+  .dashboard{padding:14px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+  .stat{background:var(--card);border:1px solid #2b3b61;border-radius:10px;padding:8px}
+  .stat h4{margin:0 0 6px 0;font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.4px}
+  .stat .value{font-size:20px;font-weight:700}
+  #chart{width:100%;height:200px;background:#0f1524;border:1px solid var(--border);border-radius:10px}
+  .miniLegend{margin-top:6px;user-select:none}
+  .content{padding:16px}
+  .passage{padding:12px}
+  .title{font-size:22px;margin:0 0 8px 0}
+  .desc{color:var(--muted);margin:0 0 12px 0}
+  .hero{display:flex; gap:12px; align-items:center; margin:8px 0 10px 0}
+  .heroPic{width:72px;height:72px;border-radius:10px;border:1px solid #2b3b61;background:#0f1524;display:flex;align-items:center;justify-content:center;font-size:40px}
+  .choices{display:grid;gap:10px}
+  .choice{background:var(--card);border:1px solid #2b3b61;border-radius:12px;padding:12px;cursor:pointer;transition:transform .05s ease, border-color .2s}
+  .choice:active{transform:scale(.995)}
+  .choice:hover{border-color:var(--accent)}
+  .topline{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .badge{background:#203050;border:1px solid #2b3b61;color:#bcd; padding:4px 8px;border-radius:999px;font-size:12px}
+  .journal{padding:10px;max-height:240px;overflow:auto}
+  .journal h3{margin:4px 0 8px 0;font-size:14px;color:#bcd}
+  .journal li{margin:6px 0;color:#9fb3c8}
+  .footer{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  button{background:#27406e;border:1px solid #3b5a95;color:#dbe7ff;border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer}
+  button.secondary{background:#1c2a48}
+  button.disabled{opacity:.55;cursor:not-allowed}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}}
+  .meter{height:6px;background:#15203a;border-radius:999px;overflow:hidden;margin-top:6px}
+  .meter>span{display:block;height:100%}
+  .endcard{background:linear-gradient(135deg,#132240,#121f39);border:1px solid #2b3b61;border-radius:14px;padding:14px;margin:10px 0}
+  .toast{position:fixed;right:16px;bottom:16px;background:#12213a;border:1px solid #2b3b61;color:#cfe6ff;padding:10px 12px;border-radius:10px;opacity:0;transform:translateY(10px);transition:all .3s ease;z-index:3}
+  .toast.show{opacity:1;transform:translateY(0)}
+  .narr{background:#121a2d;border:1px solid #2b3b61;border-radius:10px;padding:8px 10px;margin-bottom:8px;color:#cfe6ff;font-size:13px}
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Brno 2050 — Mandát v čase klimatu</h1>
+      <div class="sub" id="trajectory">Prolog a seznámení</div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="panel dashboard">
+      <div class="topline"><div class="badge" id="turnInfo">Prolog</div><div class="badge" id="seasonInfo">Léto</div></div>
+      <canvas id="chart"></canvas>
+      <div class="miniLegend" id="miniLegend"></div>
+      <div class="stats">
+        <div class="stat"><h4>Emise CO₂</h4><div class="value" id="emissionsV">--</div><div class="meter"><span id="emissionsBar"></span></div></div>
+        <div class="stat"><h4>Rozpočet (mld Kč)</h4><div class="value" id="budgetV">--</div><div class="meter"><span id="budgetBar"></span></div></div>
+        <div class="stat"><h4>Spokojenost</h4><div class="value" id="happinessV">--</div><div class="meter"><span id="happinessBar"></span></div></div>
+        <div class="stat"><h4>Odolnost</h4><div class="value" id="resilienceV">--</div><div class="meter"><span id="resilienceBar"></span></div></div>
+        <div class="stat"><h4>Rovnost</h4><div class="value" id="equityV">--</div><div class="meter"><span id="equityBar"></span></div></div>
+        <div class="stat"><h4>Voda</h4><div class="value" id="waterV">--</div><div class="meter"><span id="waterBar"></span></div></div>
+        <div class="stat"><h4>Energie</h4><div class="value" id="energyV">--</div><div class="meter"><span id="energyBar"></span></div></div>
+        <div class="stat"><h4>Průmysl</h4><div class="value" id="industryV">--</div><div class="meter"><span id="industryBar"></span></div></div>
+      </div>
+      <div class="journal panel" style="margin-top:12px">
+        <h3>Deník rozhodnutí</h3>
+        <ul id="log"></ul>
+      </div>
+    </div>
+
+    <div class="panel content">
+      <div id="narrator" class="narr" style="display:none"></div>
+      <div class="passage" id="passage"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+const state = {
+  phase:'prolog', turn:0, term:80, seasonIndex:0,
+  emissions:80, budget:50, happiness:55, resilience:50, equity:50, water:55, energy:55, industry:55,
+  heatwaveDeaths:false, blackout:false, euSanctions:false,
+  journal:[], policyStage:{}, flags:{ seenMicro:{} },
+  euCooldown: 15, lastEU: -999, obligations: [],
+  story:{ trust:{rektor:0, primarka:0, odborar:0, developerka:0, studentka:0, prumyslnik:0}, tags:{} }
+};
+const seasons = ["Léto","Podzim","Zima","Jaro"];
+
+function clamp(v,min,max){return Math.max(min,Math.min(max,v));}
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
+function logLine(){ document.getElementById('log').innerHTML = state.journal.slice(0,200).map(e=>`<li><span class='badge'>${e.t}</span> ${e.text}</li>`).join(''); }
+
+function draw(){
+  document.getElementById('turnInfo').textContent = state.phase==='game'?`Tah ${state.turn}/${state.term}`:'Prolog';
+  document.getElementById('seasonInfo').textContent = seasons[state.seasonIndex];
+  const set=(id,v)=>document.getElementById(id).textContent=String(v);
+  set('emissionsV',state.emissions); set('budgetV',state.budget); set('happinessV',state.happiness); set('resilienceV',state.resilience); set('equityV',state.equity); set('waterV',state.water); set('energyV',state.energy); set('industryV',state.industry);
+  const fill=(id,val)=>{ const span=document.getElementById(id); let pct=id==='budgetBar'?(state.budget+200)/4:clamp(val,0,100); span.style.width=pct+'%'; span.style.background=`linear-gradient(90deg, var(--accent2), var(--accent3))`; };
+  fill('emissionsBar',state.emissions); fill('budgetBar',state.budget); fill('happinessBar',state.happiness); fill('resilienceBar',state.resilience); fill('equityBar',state.equity); fill('waterBar',state.water); fill('energyBar',state.energy); fill('industryBar',state.industry);
+
+  const c=document.getElementById('chart'); const ctx=c.getContext('2d'); const W=c.width=c.clientWidth; const H=c.height=c.clientHeight; ctx.clearRect(0,0,W,H); ctx.fillStyle='#0d1730'; ctx.fillRect(0,0,W,H);
+  const labels=['CO₂','Rozp.','Spok.','Odol.','Rovn.','Voda','Energ.','Prům.'];
+  const vals=[200-state.emissions,state.budget+200,state.happiness,state.resilience,state.equity,state.water,state.energy,state.industry];
+  const maxs=[200,400,100,100,100,100,100,100];
+  const bw=Math.max(20, W/(labels.length*1.3));
+  for(let i=0;i<labels.length;i++){
+    const x=18+i*bw*1.3;
+    const h=(vals[i]/maxs[i])*(H-48);
+    const y=H-28-h;
+    const grad=ctx.createLinearGradient(0,y,0,H);
+    grad.addColorStop(0,getComputedStyle(document.documentElement).getPropertyValue('--accent2'));
+    grad.addColorStop(1,getComputedStyle(document.documentElement).getPropertyValue('--accent3'));
+    ctx.fillStyle=grad; ctx.fillRect(x,y,bw,h);
+    const labelX = x + bw/2; const labelY = H-6;
+    ctx.textAlign='center'; ctx.textBaseline='bottom';
+    ctx.font = (W<420? '11px' : '12px') + ' sans-serif';
+    ctx.fillStyle='#e9eef6'; ctx.fillText(labels[i], labelX, labelY);
+  }
+  const lg=document.getElementById('miniLegend');
+  if(lg){ lg.innerHTML = labels.map(lbl=>`<span style=\"display:inline-block;margin:2px 6px;color:#cfe;opacity:.9;font-size:11px\">• ${lbl}</span>`).join(''); }
+
+  updateTheme(); updateNarrator(); logLine();
+}
+
+function updateTheme(){
+  let theme='neutrum', title='Neutrální kurz';
+  if(state.water<28 || state.heatwaveDeaths){ theme='krize'; title='Krize: voda / vedra'; }
+  if(state.emissions<55 && state.resilience>60){ theme='zelena'; title='Zelený kurz'; }
+  if(state.industry>70 && state.energy>65 && state.emissions>90){ theme='prumysl'; title='Průmyslový sprint'; }
+  if(state.budget<-40){ theme='austerita'; title='Austerita'; }
+  if(state.happiness<28 || state.equity<35){ theme='napeti'; title='Sociální napětí'; }
+  const r=document.documentElement.style;
+  const bgMap={
+    neutrum:['#0b1220','#0e1420','#0a101a','#4dd0e1','#39c','#174'],
+    zelena:['#081a14','#0c231b','#091712','#58d68d','#3bd199','#176644'],
+    prumysl:['#1a0f0d','#1f1412','#160d0b','#ff9d66','#ff7a3a','#7a3a17'],
+    austerita:['#1a0d18','#210f1d','#160a14','#ff6b9a','#ff3d78','#5a2340'],
+    krize:['#1a1408','#20190c','#151007','#ffd166','#ffb347','#7a5a17'],
+    napeti:['#0d101a','#121627','#0b0f1a','#c3d0ff','#9bb3ff','#3b4a95']
+  };
+  const [bg1,bg2,bg3,acc,acc2,acc3] = bgMap[theme];
+  r.setProperty('--bg1',bg1); r.setProperty('--bg2',bg2); r.setProperty('--bg3',bg3);
+  r.setProperty('--accent',acc); r.setProperty('--accent2',acc2); r.setProperty('--accent3',acc3);
+  document.getElementById('trajectory').textContent = title;
+}
+
+function apply(delta, note){
+  if(delta.emissions) state.emissions = clamp(state.emissions + delta.emissions,0,200);
+  if(delta.budget) state.budget = clamp(state.budget + delta.budget,-200,200);
+  if(delta.happiness) state.happiness = clamp(state.happiness + delta.happiness,0,100);
+  if(delta.resilience) state.resilience = clamp(state.resilience + delta.resilience,0,100);
+  if(delta.equity) state.equity = clamp(state.equity + delta.equity,0,100);
+  if(delta.water) state.water = clamp(state.water + delta.water,0,100);
+  if(delta.energy) state.energy = clamp(state.energy + delta.energy,0,100);
+  if(delta.industry) state.industry = clamp(state.industry + delta.industry,0,100);
+  if(note){state.journal.unshift({t:state.phase==='game'?state.turn:'P', text:note});}
+  draw();
+}
+
+function processObligations(){ if(!state.obligations||!state.obligations.length) return; const remaining=[]; state.obligations.forEach(o=>{ if(o.left>0){ if(o.perTurnBudget) state.budget = clamp(state.budget + o.perTurnBudget, -200, 200); if(o.perTurnHappiness) state.happiness = clamp(state.happiness + o.perTurnHappiness, 0, 100); remaining.push({...o, left:o.left-1}); if(o.note) state.journal.unshift({t:state.turn, text:o.note+` (${o.left-1} tahů zbývá)`}); } }); state.obligations = remaining; }
+
+function nextTurn(){
+  state.turn++; state.seasonIndex=(state.seasonIndex+1)%4; processObligations();
+  if(state.emissions>100) state.resilience = clamp(state.resilience-1,0,100);
+  if(state.water<30) state.happiness = clamp(state.happiness-1,0,100);
+  if(state.budget<-100) state.happiness = clamp(state.happiness-1,0,100);
+  const drift=(Math.random()*2-1); state.industry = clamp(state.industry + (drift>0?1:-1),0,100);
+  if(checkStoryBeat()) return;
+  if(checkCrisis()) return;
+  if(checkInterlude()) return;
+  if(checkMicro()) return;
+  if(state.turn>=state.term){ return goEnding(); }
+  agenda();
+}
+
+// ===== Areas & policies =====
+const areas=[
+  {key:'energy',name:'Energetika',icon:'⚡'},{key:'transport',name:'Doprava',icon:'🚉'},
+  {key:'water',name:'Voda',icon:'💧'},{key:'adapt',name:'Adaptace a zeleň',icon:'🌳'},
+  {key:'industry',name:'Průmysl a inovace',icon:'🏭'},{key:'housing',name:'Bydlení',icon:'🏘️'},
+  {key:'social',name:'Sociální politika',icon:'🧑‍🤝‍🧑'},{key:'finance',name:'Finance města',icon:'💰'},
+  {key:'health',name:'Zdraví a vedra',icon:'🏥'},{key:'education',name:'Vzdělávání',icon:'🎓'},
+  {key:'waste',name:'Odpady a cirkularita',icon:'♻️'},{key:'digital',name:'Digitální a data',icon:'📡'}
+];
+const policyTemplates={ energy:[ {t:'Městské soláry a baterie',d:'Instalace na střechách, akumulace pro špičky.',eff:{emissions:-4,budget:-6,energy:+4,resilience:+2,industry:+1}}, {t:'Zelené PPA smlouvy',d:'Dlouhodobé nákupy obnovitelné elektřiny.',eff:{emissions:-3,budget:-2,energy:+3}}, {t:'Levný plyn pro podniky',d:'Krátkodobé zlevnění. Uleví průmyslu, ale zvýší emise.',eff:{emissions:+5,budget:-4,industry:+3,happiness:+2,energy:+1}} ], transport:[ {t:'Rychlé bus‑pruhy a trolejbusy',d:'Méně aut, lepší MHD.',eff:{emissions:-2,budget:-5,happiness:+2,resilience:+2}}, {t:'Mýto pro vjezd do centra',d:'Příjmy do rozpočtu, méně zácp.',eff:{emissions:-3,budget:+6,happiness:-2,equity:-2,resilience:+1}}, {t:'Rozšířit parkoviště',d:'Krátkodobá popularita u řidičů.',eff:{emissions:+3,budget:-3,happiness:+2,resilience:-1}} ], water:[ {t:'Retence a modro‑zelená infrastruktura',d:'Zadržení vody ve městě, parky.',eff:{water:+6,resilience:+4,budget:-6,happiness:+1}}, {t:'Nové zdroje pitné vody',d:'Propoje a úpravny.',eff:{water:+5,budget:-8,resilience:+2}}, {t:'Průmyslová recyklace vody',d:'Vyžadovat recirkulaci.',eff:{water:+3,industry:+1,budget:-2,equity:-1}} ], adapt:[ {t:'Stínění ulic a zelené střechy',d:'Ochladit ulice a domy.',eff:{resilience:+5,budget:-5,happiness:+2,emissions:-1}}, {t:'Chladicí centra pro seniory',d:'Síť bezpečných míst v horku.',eff:{resilience:+3,budget:-3,equity:+2,happiness:+2,energy:+1}}, {t:'Zrychlit výstavbu',d:'Uvolnit regulace, rychleji stavět.',eff:{industry:+2,budget:+4,emissions:+2,resilience:-1}} ], industry:[ {t:'Green‑Tech hub',d:'Startupy, univerzity, městské zakázky.',eff:{industry:+5,budget:-6,emissions:-2,happiness:+1}}, {t:'Pobídky pro výrobu baterií',d:'Dodavatelské řetězce.',eff:{industry:+4,budget:-8,energy:+2,emissions:-1}}, {t:'Zachovat těžký průmysl',d:'Dotace na energii a vodu.',eff:{industry:+3,budget:-6,emissions:+4,water:-2}} ], housing:[ {t:'Sociální bydlení (pasivní standard)',d:'Nízké účty, nízké emise.',eff:{happiness:+3,equity:+4,budget:-7,emissions:-2}}, {t:'Zrychlené povolování',d:'Více bytů, tlak na infrastrukturu.',eff:{happiness:+2,budget:+2,resilience:-1,water:-1}}, {t:'Kvóty na zeleň u developerů',d:'Zeleň za byty.',eff:{resilience:+2,budget:+1,happiness:+1,industry:-1}} ], social:[ {t:'Energetické šeky pro chudší domácnosti',d:'Zabrání energetické chudobě.',eff:{equity:+4,budget:-5,happiness:+2}}, {t:'Rekvalifikace do zelených profesí',d:'Zvýšit zaměstnanost.',eff:{industry:+2,equity:+2,budget:-3}}, {t:'Vyšší poplatky za znečištění',d:'Platí znečišťovatel.',eff:{emissions:-3,budget:+6,happiness:-2}} ], finance:[ {t:'Zelené dluhopisy',d:'Financování investic.',eff:{budget:+10,resilience:+1}}, {t:'Audit a úspory',d:'Seškrtat neefektivní výdaje.',eff:{budget:+6,happiness:-1}}, {t:'Prodej vybraného majetku',d:'Rychlé peníze, dlouhé náklady.',eff:{budget:+12,happiness:-2,industry:-1}} ], health:[ {t:'Plány proti vedru',d:'Firmy i instituce.',eff:{resilience:+3,happiness:+1,budget:-2}}, {t:'Zeleň u škol a nemocnic',d:'Mikroklima pro zranitelné.',eff:{resilience:+3,budget:-3,equity:+2}}, {t:'Ignorovat varování',d:'Ušetří dnes, zaplatí zítra.',eff:{budget:+1,happiness:-2,resilience:-3}} ], education:[ {t:'Klimatické vzdělávání',d:'Učebnice + občanské projekty.',eff:{happiness:+1,equity:+2,budget:-2}}, {t:'Duální obory pro zelené profese',d:'Školy + firmy.',eff:{industry:+3,budget:-3}}, {t:'Seškrtat EKO projekty',d:'Krátkodobá úspora.',eff:{budget:+2,resilience:-2,happiness:-1}} ], waste:[ {t:'Biometan z bioodpadu',d:'Energie z odpadu.',eff:{emissions:-2,energy:+3,budget:-6}}, {t:'Sběr textilu a elektro',d:'Vyšší recyklace.',eff:{industry:+1,budget:-2,emissions:-1}}, {t:'Spalovna bez zachytávání CO₂',d:'Rychlé navýšení kapacity.',eff:{emissions:+4,energy:+2,budget:-5}} ], digital:[ {t:'Digitální dvojče města',d:'Simulace povodní a veder.',eff:{resilience:+3,budget:-4}}, {t:'Otevřená data a participace',d:'Vyšší důvěra veřejnosti.',eff:{happiness:+2,equity:+1,budget:-1}}, {t:'Kyberbezpečnost sítí',d:'Odolnost proti útokům.',eff:{resilience:+2,energy:+1,budget:-3}} ] };
+
+function czKey(k){ const map={emissions:'emise CO₂', budget:'rozpočet', happiness:'spokojenost', resilience:'odolnost', equity:'rovnost', water:'voda', energy:'energie', industry:'průmysl'}; return map[k]||k; }
+function formatEff(eff){ const order=['emissions','budget','happiness','resilience','equity','water','energy','industry']; return order.filter(k=>eff.hasOwnProperty(k)).map(k=>`${czKey(k)} ${eff[k]>0?'+':''}${eff[k]}`).join(', '); }
+
+function getOptionsForArea(area){ const stage=(state.policyStage[area]||0); return policyTemplates[area].map(opt=>{ const eff={}; Object.keys(opt.eff).forEach(k=>{ const v=opt.eff[k]; eff[k]=Math.round(v*(1-Math.min(stage*0.15,0.6))); }); const suffix=stage===0?'':(stage<3?' (pokračování)':' (udržování)'); return {title:opt.t+suffix,desc:opt.d,eff}; }); }
+function pickAreas(n=6){ const shuffled=[...areas].sort(()=>Math.random()-0.5); return shuffled.slice(0,n); }
+
+function hero(emoji){ return `<div class='hero'><div class='heroPic'>${emoji}</div>`; }
+
+function agenda(){ state.phase='game'; const picks=pickAreas(6); const remain = state.lastEU + state.euCooldown - state.turn; const euReady = remain <= 0; const euBtn = euReady ? `<button data-action='euOpen'>🇪🇺 Jednání v Bruselu</button>` : `<button class='disabled' title='Dostupné za ${remain} tahů'>🇪🇺 Jednání v Bruselu (za ${remain})</button>`; const html=`
+  <h2 class='title'>Rada města — agenda</h2>
+  ${hero('🗺️')}<p class='desc'>Vyberte <strong>jedno</strong> téma pro tento tah. Po volbě se čas posune. Mandát končí po ${state.term} tazích.</p></div>
+  <div class='grid'>
+    ${picks.map(a=>{ const opts=getOptionsForArea(a.key); return `<div class='choice' data-action='area' data-area='${a.key}'><h3>${a.icon} ${a.name}</h3><p>${opts[0].title} · ${opts[1].title} · ${opts[2].title}</p></div>`; }).join('')}
+  </div>
+  <div class='footer'>
+    <button class='secondary' data-action='city'>📊 Stav města</button>
+    ${euBtn}
+  </div>`; render(html); }
+
+function showArea(area){ const opts=getOptionsForArea(area); const a=areas.find(x=>x.key===area); const html=`
+  <h2 class='title'>${a.icon} ${a.name}</h2>
+  ${hero(a.icon)}<p class='desc'>Zvolte konkrétní krok. Opakování stejného zásahu snižuje účinek.</p></div>
+  <div class='choices'>
+    ${opts.map((o,i)=>{ const effStr = formatEff(o.eff); return `<div class='choice' data-action='choose' data-area='${area}' data-index='${i}'><h3>${o.title}</h3><p>${o.desc}</p><p class='desc'>Dopady: ${effStr}</p></div>`; }).join('')}
+  </div>
+  <div class='footer'><button class='secondary' data-action='back'>Zpět</button></div>`; render(html); }
+
+function choosePolicy(area,i){ const options=getOptionsForArea(area); const opt=options[i]; apply(opt.eff, `${areas.find(a=>a.key===area).name}: ${opt.title}`); toast('Rozhodnutí zapsáno'); state.policyStage[area]=(state.policyStage[area]||0)+1; nextTurn(); }
+
+function specialDiplomacy(){ const remain = state.lastEU + state.euCooldown - state.turn; if(remain>0){ toast(`🇪🇺 Dostupné za ${remain} tahů`); return agenda(); } const html=`
+  <h2 class='title'>Jednání v Bruselu 🇪🇺</h2>
+  ${hero('🇪🇺')}<p class='desc'>Jednou za ${state.euCooldown} tahů můžete vyjednat prostředky. <strong>POZOR:</strong> granty vyžadují <em>spolufinancování</em> nebo nesou <em>provozní náklady</em>. Přísnější závazky zvyšují riziko auditů.</p></div>
+  <div class='choices'>
+    <div class='choice' data-action='euPick' data-type='modern'><h3>Modernizační fond</h3><p>+12 mld Kč, +1 odolnost. Závazek: spolufinancování −3 mld / 4 tahy.</p></div>
+    <div class='choice' data-action='euPick' data-type='innovation'><h3>Inovační fond</h3><p>+6 mld Kč, +2 průmysl, −2 emise. Závazek: provoz a údržba −2 mld / 5 tahů.</p></div>
+    <div class='choice' data-action='euPick' data-type='pledge'><h3>Přísnější závazek emisí</h3><p>−6 emise, −2 mld Kč nyní. Zvyšuje frekvenci auditů, pokud emise znovu porostou.</p></div>
+    <div class='choice' data-action='back'><h3>Vrátit se</h3><p>Pokračovat v agendě.</p></div>
+  </div>`; render(html); }
+
+function euPick(type){ if(type==='modern'){ apply({budget:+12,resilience:+1}, 'EU: modernizační fond'); state.obligations.push({perTurnBudget:-3,left:4,note:'Spolufinancování EU projektů −3 mld'}); } if(type==='innovation'){ apply({budget:+6,industry:+2,emissions:-2}, 'EU: inovační fond'); state.obligations.push({perTurnBudget:-2,left:5,note:'Provoz a údržba inovací −2 mld'}); } if(type==='pledge'){ apply({emissions:-6,budget:-2}, 'EU: přísnější závazek emisí'); state.flags.euPressure = true; } state.lastEU = state.turn; nextTurn(); }
+
+// === City report ===
+function explainMetric(name, value, unit, meaning){ const badge = value>=75? 'vysoký' : value>=50? 'střední' : value>=25? 'nižší' : 'kriticky nízký'; return `<div class='rItem'><h4>${name} <span class='chip'>${badge}</span></h4><div class='explain'>${meaning}</div><div class='kv'><div>${value}${unit||''}</div><div style='width:68%'><div class='bar'><span style='width:${Math.max(0,Math.min(100,value))}%'></span></div></div></div></div>`; }
+function narrative(){ const s=state; const notes=[]; if(s.emissions>120) notes.push('Emise jsou vysoké, hrozí tlak ze strany EU.'); if(s.emissions<60) notes.push('Emise rychle klesají, to zlepšuje kvalitu ovzduší a zdraví.'); if(s.budget<-40) notes.push('Rozpočet je napjatý, investice bude nutné prioritizovat.'); if(s.budget>40) notes.push('Rozpočet je silný, můžete akcelerovat klíčové projekty.'); if(s.resilience<40) notes.push('Odolnost je slabší — vedra/povodně mají větší dopady.'); if(s.resilience>65) notes.push('Odolnost roste, opatření fungují.'); if(s.equity<40) notes.push('Rovnost klesá — hrozí sociální napětí.'); if(s.happiness<40) notes.push('Spokojenost je nízká — zvažte komunikaci a úlevy.'); if(s.water<35) notes.push('Zásoby vody jsou znepokojivé — pomůže retence a nové zdroje.'); if(s.energy<35) notes.push('Energetická bezpečnost je slabší — hrozí zimní blackouty.'); if(s.industry>70) notes.push('Průmysl šlape — dobré pro práci i inovace.'); if(s.flags.euPressure) notes.push('Jste pod přísnějším emisním závazkem EU — dbejte na pokles.'); if(s.blackout) notes.push('Nedávné blackouty snížily důvěru — stabilita sítě je priorita.'); if(s.heatwaveDeaths) notes.push('Vlna veder měla oběti — posilte ochranu zranitelných.'); return notes.length? notes.join(' ') : 'Situace je stabilní. Máte manévrovací prostor pro promyšlené reformy.'; }
+function showCityReport(){ const s=state; const html=`
+  <h2 class='title'>📊 Stav města</h2>
+  <p class='desc'>Co metriky znamenají a jak si město vede. Souhrn dole.</p>
+  <div class='report'>
+    ${explainMetric('Emise CO₂', s.emissions, '', 'Nižší číslo je lepší. Cíl je postupně pod ~60.')} 
+    ${explainMetric('Rozpočet (mld Kč)', Math.max(-100,Math.min(100,s.budget)), ' mld', 'Kladný rozpočet umožňuje investice; dlouhý záporný stav brzdí rozvoj.')} 
+    ${explainMetric('Spokojenost', s.happiness, '', 'Nálada veřejnosti v reakci na ceny, služby a komunikaci města.')} 
+    ${explainMetric('Odolnost', s.resilience, '', 'Schopnost města zvládat šoky (vedra, povodně, výpadky).')} 
+    ${explainMetric('Rovnost', s.equity, '', 'Spravedlivé rozložení nákladů a přínosů transformace.')} 
+    ${explainMetric('Voda', s.water, '', 'Dostupnost a hospodaření s vodou ve městě i průmyslu.')} 
+    ${explainMetric('Energie', s.energy, '', 'Stabilita a dostupnost dodávek elektřiny/tepla.')} 
+    ${explainMetric('Průmysl', s.industry, '', 'Výkonnost hospodářství a míra inovací.')} 
+  </div>
+  <p class='desc'><strong>🧭 Kde právě jsme:</strong> ${narrative()}</p>
+  <div class='footer'><button class='secondary' data-action='back'>Zpět</button></div>`; render(html); }
+
+// ===== Narrator banner (průběžný příběh) =====
+function act(){ if(state.turn<=20) return 1; if(state.turn<=50) return 2; return 3; }
+function updateNarrator(){ const n=document.getElementById('narrator'); if(state.phase!=='game'){ n.style.display='none'; return; } const a=act(); const mood = state.happiness>=60?'naděje':'napětí'; const track = state.flags.euPressure?'EU tlak, ':'', econ = state.budget>=0?'investiční prostor':'úsporný režim'; const line = a===1? `Akt I — První kroky. ${track}${econ}. Ve městě je cítit ${mood}.` : a===2? `Akt II — Obrat. Hledáte rovnováhu mezi průmyslem, klimatem a společností.` : `Akt III — Dědictví. Rozhodnutí se ukládají do paměti města.`; n.textContent = line; n.style.display='block'; }
+
+// ===== Interludia =====
+function checkInterlude(){ if([5,15,25,35,45,55,65,75].includes(state.turn)){ const html=`
+  <h2 class='title'>📖 Meziscéna</h2>
+  ${hero('🗣️')}<p class='desc'>Krátká pauza v jednáních. Zvažte drobné ladění.</p></div>
+  <div class='choices'>
+    <div class='choice' data-action='interlude' data-which='comms'><h3>Vysvětlit změny veřejnosti</h3><p>+1 spokojenost</p></div>
+    <div class='choice' data-action='interlude' data-which='tweak'><h3>Drobné úpravy infrastruktury</h3><p>+1 odolnost, −1 mld</p></div>
+    <div class='choice' data-action='interlude' data-which='skip'><h3>Pokračovat</h3><p>Bez změny</p></div>
+  </div>`; render(html); return true; } return false; }
+
+// ===== Story beats =====
+const storyTurns = {8:'Porada s rektorem VUT', 18:'Setkání s odbory', 28:'Návštěva nemocnice', 38:'Debata s developery', 48:'Studentské fórum', 58:'Průmyslový summit', 68:'Občanské shromáždění'};
+function checkStoryBeat(){ if(storyTurns[state.turn]){ storyBeat(state.turn); return true; } return false; }
+function storyBeat(t){ const title = storyTurns[t]; const scripts = { 8:{ emoji:'🎓', text:'Rektor VUT přináší nabídku společného výzkumu chlazení města.', choices:[ {t:'Podpořit pilot s VUT', d:'+2 odolnost, −3 mld; reputace inovátora', eff:{resilience:+2,budget:-3,happiness:+1}, trust:['rektor',+1]}, {t:'Počkat na výsledky jinde', d:'Bez rizika, bez zisku', eff:{}, trust:['rektor',-1]} ]}, 18:{ emoji:'🤝', text:'Odbory varují před propouštěním v energetice. „Dejte lidem šanci na rekvalifikaci.“', choices:[ {t:'Spustit rekvalifikace', d:'+2 průmysl, +2 rovnost, −3 mld', eff:{industry:+2,equity:+2,budget:-3}, trust:['odborar',+1]}, {t:'Zůstat u status quo', d:'Krátkodobý klid, dlouhodobé riziko', eff:{happiness:-1}, trust:['odborar',-1]} ]}, 28:{ emoji:'🏥', text:'Primářka hlásí nárůst kolapsů z horka. „Potřebujeme více stínění u nemocnic a škol.“', choices:[ {t:'Zeleň u škol a nemocnic', d:'+3 odolnost, +2 rovnost, −3 mld', eff:{resilience:+3,equity:+2,budget:-3}, trust:['primarka',+1]}, {t:'Prozatím jen doporučení', d:'+1 spokojenost', eff:{happiness:+1}, trust:['primarka',-1]} ]}, 38:{ emoji:'🏗️', text:'Developerská komora chce rychlejší povolování. „Zavedeme zelené standardy, ale dejte nám jistotu.“', choices:[ {t:'Zrychlené povolování se zelenou podmínkou', d:'+ byty/ekonomika, − voda/odolnost', eff:{happiness:+1,industry:+1,water:-1,resilience:-1}, trust:['developerka',+1]}, {t:'Trvat na plné kvalitě', d:'+1 odolnost, −1 průmysl', eff:{resilience:+1,industry:-1}, trust:['developerka',-1]} ]}, 48:{ emoji:'🗳️', text:'Studentské fórum: „Nechceme platit dluhy za dnešní rozhodnutí.“', choices:[ {t:'Zelené dluhopisy na budovy', d:'+10 mld, +1 odolnost (závazky)', eff:{budget:+10,resilience:+1}, trust:['studentka',+1]}, {t:'Rozpočet držet bez dluhu', d:'Stabilita, pomalejší tempo', eff:{happiness:+1}, trust:['studentka',-1]} ]}, 58:{ emoji:'🏭', text:'Průmyslový summit: „Potřebujeme jistotu energie a podporu inovací.“', choices:[ {t:'Pobídky pro baterie', d:'+2 průmysl, +2 energie, −8 mld, −1 emise', eff:{industry:+2,energy:+2,budget:-8,emissions:-1}, trust:['prumyslnik',+1]}, {t:'Chytré řízení spotřeby', d:'+2 odolnost, +1 energie, −3 mld', eff:{resilience:+2,energy:+1,budget:-3}, trust:['prumyslnik',+1]} ]}, 68:{ emoji:'🏛️', text:'Občanské shromáždění: „Město pro lidi, ne jen pro auta.“', choices:[ {t:'Bus‑pruhy & stromořadí', d:'−2 emise, +2 spokojenost, −5 mld', eff:{emissions:-2,happiness:+2,budget:-5}}, {t:'Parkoviště a mýto nižší', d:'+2 spokojenost, +3 emise, −3 mld', eff:{happiness:+2,emissions:+3,budget:-3}} ]} }; const s = scripts[t]; const html=`<h2 class='title'>${s.emoji} ${title}</h2>${hero(s.emoji)}<p class='desc'>${s.text}</p></div><div class='choices'>${s.choices.map((c,idx)=>`<div class='choice' data-action='story' data-turn='${t}' data-index='${idx}'><h3>${c.t}</h3><p>${c.d}</p></div>`).join('')}</div>`; window._storyCache = s; render(html); }
+function applyStoryChoice(turn,idx){ const s=window._storyCache; const c=s.choices[idx]; apply(c.eff||{}, `Příběh: ${storyTurns[turn]} — ${c.t}`); if(c.trust){ const [who,delta]=c.trust; state.story.trust[who]=(state.story.trust[who]||0)+delta; } nextTurn(); }
+
+// ===== Micro‑events (rychlé drobnosti) =====
+const microPool=[
+  {id:'parkTree', emoji:'🌳', text:'Dobrovolníci chtějí vysadit aleje v parku. Podpoří město? ', a:{t:'Poskytnout nářadí', eff:{happiness:+1,resilience:+1,budget:-1}}, b:{t:'Jen povolit bez podpory', eff:{happiness:+1}}},
+  {id:'busShelter', emoji:'🚌', text:'Zastávky bez stínu přehřívají lidi. Vyměníme přístřešky?', a:{t:'Ano, klíčové uzly', eff:{resilience:+1,budget:-2}}, b:{t:'Zatím ne', eff:{}}},
+  {id:'leak', emoji:'💧', text:'Únik vody ve starém řadu.', a:{t:'Okamžitá oprava', eff:{water:+1,budget:-1}}, b:{t:'Naplánovat později', eff:{}}},
+  {id:'solarCoop', emoji:'☀️', text:'Komunitní solární družstvo žádá záštitu.', a:{t:'Patronát města', eff:{energy:+1,happiness:+1}}, b:{t:'Bez záštity', eff:{}}},
+  {id:'heatInfo', emoji:'🌡️', text:'Varování před vedry — informační kampaň?', a:{t:'Spustit kampaň', eff:{happiness:+1,resilience:+1,budget:-1}}, b:{t:'Ne', eff:{}}},
+  {id:'bikeRacks', emoji:'🚲', text:'Chybí stojany na kola u úřadů.', a:{t:'Instalovat 50 stojanů', eff:{happiness:+1,emissions:-1,budget:-1}}, b:{t:'Neřešit', eff:{}}},
+  {id:'sensorNet', emoji:'📡', text:'Nabídka levných senzorů teploty.', a:{t:'Koupit pár desítek', eff:{resilience:+1,budget:-1}}, b:{t:'Počkat', eff:{}}},
+  {id:'foodWaste', emoji:'🥕', text:'Školní jídelny řeší plýtvání.', a:{t:'Pilot měření a edukace', eff:{happiness:+1,budget:-1}}, b:{t:'Nechat na školách', eff:{}}},
+  {id:'riverCleanup', emoji:'🛶', text:'Spolek chce úklid Svratky.', a:{t:'Zajistit pytle a odvoz', eff:{happiness:+1,water:+1,budget:-1}}, b:{t:'Bez podpory', eff:{}}},
+  {id:'libraryCool', emoji:'📚', text:'Knihovny nabízejí chladné místnosti.', a:{t:'Podpořit provoz', eff:{resilience:+1,budget:-1}}, b:{t:'Bez podpory', eff:{}}}
+];
+function checkMicro(){ if(Math.random()<0.35 && state.turn>2 && state.turn<state.term-1){ const options = microPool.filter(m=>!state.flags.seenMicro[m.id]); if(options.length===0) return false; const m = options[Math.floor(Math.random()*options.length)]; state.flags.seenMicro[m.id]=true; const html=`<h2 class='title'>${m.emoji} Mikro‑event</h2>${hero(m.emoji)}<p class='desc'>${m.text}</p></div><div class='choices'><div class='choice' data-action='micro' data-id='${m.id}' data-which='a'><h3>${m.a.t}</h3></div><div class='choice' data-action='micro' data-id='${m.id}' data-which='b'><h3>${m.b.t}</h3></div></div>`; window._microCache = m; render(html); return true; } return false; }
+function applyMicro(id,which){ const m=window._microCache; const eff = (which==='a')? m.a.eff : m.b.eff; apply(eff, `Mikro‑event: ${m.emoji}`); nextTurn(); }
+
+// ===== Crises & audits =====
+function checkCrisis(){ if(state.flags.euPressure && state.turn%15===0){ euAuditEvent(); return true; } if([10,20,30,40,50,60,70].includes(state.turn)){ const pool=[heatwaveEvent,droughtEvent,blackoutEvent,floodEvent,protestEvent]; const e = pool[Math.floor(Math.random()*pool.length)]; e(); return true; } return false; }
+function crisisTemplate(title,desc,choices,emoji){ const html=`<h2 class='title'>⚠️ ${title}</h2>${hero(emoji||'⚠️')}<p class='desc'>${desc}</p></div><div class='choices'>${choices.map((c,i)=>`<div class='choice' data-action='crisis' data-kind='${title}' data-index='${i}'><h3>${c.t}</h3><p>${c.d}</p></div>`).join('')}</div>`; window._crisisCache = {title,choices}; render(html); }
+function heatwaveEvent(){ crisisTemplate('vedra','Teploty přes 40 °C. Přetížené nemocnice a sítě.',[{t:'Nouzový stav a chlazení', d:'Centra, omezení prací', eff:{resilience:+4,budget:-6,happiness:+1,energy:-2}, post:()=>{state.heatwaveDeaths=false;}},{t:'Nechat běžet ekonomiku', d:'Bez zásahu', eff:{budget:+2,happiness:-3,resilience:-4}, post:()=>{state.heatwaveDeaths=true;}}],'🌡️'); }
+function droughtEvent(){ crisisTemplate('sucho','Přehrady nízko, průmysl hlásí nedostatek vody.',[{t:'Priorita pitné vody', d:'Omezit průmysl', eff:{water:+3,industry:-3,happiness:-1}},{t:'Držet průmysl', d:'Pitná voda na hraně', eff:{water:-3,industry:+2,happiness:-2}}],'💧'); }
+function blackoutEvent(){ crisisTemplate('blackout','Kolabuje část sítě, výpadky MHD.',[{t:'Plánované odstávky podle čtvrtí', d:'Spravedlivé rotace', eff:{energy:+3,happiness:-2,resilience:+1}, post:()=>{state.blackout=true;}},{t:'Koupit nouzový výkon', d:'Drahý import', eff:{budget:-10,energy:+5}, post:()=>{state.blackout=false;}}],'⚡'); }
+function floodEvent(){ crisisTemplate('povodně','Přívalové deště zaplavují ulice.',[{t:'Mobilní hráze', d:'Okamžitý zásah', eff:{resilience:+3,budget:-5,water:+1}},{t:'Nechat odtéct', d:'Větší škody', eff:{budget:-2,happiness:-2,resilience:-2}}],'🌧️'); }
+function protestEvent(){ crisisTemplate('protesty','Nespokojenost s cenami a změnami.',[{t:'Dialog a ústupky', d:'Úprava sazeb, participace', eff:{happiness:+4,equity:+1,budget:-4}},{t:'Tvrdý postup', d:'Zákroky a pokuty', eff:{happiness:-4,emissions:-1,budget:+2}}],'🪧'); }
+function euAuditEvent(){ crisisTemplate('EU audit','Kontrola čerpání fondů a emisí.',[{t:'Spolupracovat transparentně', d:'Opravy projektů', eff:{budget:-2,emissions:-1,happiness:+1}},{t:'Jít do konfliktu', d:'Hrozí zadržení dotací', eff:{budget:-6,happiness:-2}, post:()=>{state.euSanctions=true;}}],'🇪🇺'); }
+function applyCrisis(idx){ const c=window._crisisCache; const choice=c.choices[idx]; apply(choice.eff||{}, `Krize: ${c.title} — ${choice.t}`); if(choice.post) choice.post(); nextTurn(); }
+
+// ===== Endings =====
+function goEnding(){ const s=state; const ends=[]; if(s.emissions<40 && s.resilience>70 && s.equity>60 && s.budget>=0){ ends.push({t:'Zelený šampion Evropy',d:'Brno je vzorem adaptace a snižování emisí.'}); } if(s.resilience>75 && s.emissions>=40 && s.emissions<=90){ ends.push({t:'Odolný pragmatik',d:'Praktický mix politik ochránil město před nejhorším.'}); } if(s.blackout){ ends.push({t:'Zima ve tmě',d:'Nedostatek energie vedl k výpadkům a exodu firem.'}); } if(s.heatwaveDeaths){ ends.push({t:'Město ve stínu veder',d:'Nedostatečná ochrana stála životy i důvěru veřejnosti.'}); } if(s.water<20){ ends.push({t:'Válka o vodu',d:'Voda se stala nejvzácnější komoditou.'}); } if(s.budget<-80){ ends.push({t:'Dluhová spirála',d:'Město je pod finanční kuratelou, investice zamrzly.'}); } if(s.happiness<25 || s.equity<30){ ends.push({t:'Sociální bouře',d:'Protesty a stávky přerostly v permanentní konflikt.'}); } if(s.industry>75 && s.energy>70){ ends.push({t:'Technologický hub',d:'Brno je magnetem pro čisté technologie.'}); } if(s.euSanctions || s.emissions>120){ ends.push({t:'Sankce EU',d:'Nesplněné závazky vedly k omezení dotací a pokutám.'}); } if(ends.length===0){ ends.push({t:'Křehká rovnováha',d:'Město zvládlo proměnu bez výrazného propadu.'}); } const html=`<h2 class='title'>🧭 Konec mandátu</h2>${ends.map(e=>`<div class='endcard'><h3>🏁 ${e.t}</h3><p>${e.d}</p></div>`).join('')}<div class='choices'><div class='choice'><h3>Souhrn ukazatelů</h3><p>Emise ${s.emissions}, Rozpočet ${s.budget} mld, Spokojenost ${s.happiness}, Odolnost ${s.resilience}, Rovnost ${s.equity}, Voda ${s.water}, Energie ${s.energy}, Průmysl ${s.industry}.</p></div></div><div class='footer'><button data-action='restart'>🔁 Hrát znovu</button></div>`; render(html); }
+
+function restart(){ Object.assign(state,{phase:'prolog',turn:0,seasonIndex:0,emissions:80,budget:50,happiness:55,resilience:50,equity:50,water:55,energy:55,industry:55,heatwaveDeaths:false,blackout:false,euSanctions:false,journal:[],policyStage:{},flags:{ seenMicro:{} },euCooldown:15,lastEU:-999,obligations:[], story:{ trust:{rektor:0, primarka:0, odborar:0, developerka:0, studentka:0, prumyslnik:0}, tags:{} } }); intro(); }
+
+function render(html){ const p=document.getElementById('passage'); p.innerHTML=html; bindActions(); draw(); }
+
+// ===== Prolog =====
+function intro(){ const html=`
+  <h2 class='title'>Prolog: Den inaugurace</h2>
+  ${hero('🎖️')}<p class='desc'>Brno, rok 2050. Klimatická krize je realitou. Jste nově zvolený starosta. V sále čekají poradci, novináři a občané. Jak zahájíte svůj mandát?</p></div>
+  <div class='choices'>
+    <div class='choice' data-action='prolog' data-kind='advisor' data-index='0'><h3>Promluvit s hlavním poradcem</h3><p>Získat přehled o prioritách.</p></div>
+    <div class='choice' data-action='prolog' data-kind='press' data-index='0'><h3>Poskytnout rozhovor médiím</h3><p>Nastavit tón komunikace.</p></div>
+    <div class='choice' data-action='prolog' data-kind='citizen' data-index='0'><h3>Jít mezi občany</h3><p>Naslouchat obavám lidí.</p></div>
+  </div>`; render(html); }
+
+function agendaIntro(){ const html=`
+  <h2 class='title'>Začíná mandát</h2>
+  ${hero('🏛️')}<p class='desc'>Vaše slova z prologu už ovlivnila ukazatele. Teď přichází 80 tahů rozhodování. Občas zasáhnou krize, meziscény, příběhové momenty i mikro‑eventy.</p></div>
+  <div class='choices'><div class='choice' data-action='start'><h3>Pokračovat do agendy</h3><p>První jednání rady.</p></div></div>`; render(html); }
+
+function prolog(kind){ if(kind==='advisor'){ const html=`
+  <h2 class='title'>Poradce: Energetická křižovatka</h2>
+  ${hero('⚡')}<p class='desc'>„Pane starosto, síť je napjatá. Máme investovat do solárů a baterií, nebo zlevnit plyn pro průmysl?“</p></div>
+  <div class='choices'>
+    <div class='choice' data-action='prologChoice' data-kind='advisor' data-index='0'><h3>Podpořit solární projekty</h3><p>Sníží emise, ale stojí peníze.</p></div>
+    <div class='choice' data-action='prologChoice' data-kind='advisor' data-index='1'><h3>Zlevnit plyn pro podniky</h3><p>Krátkodobá úleva, vyšší emise.</p></div>
+  </div>`; return render(html); }
+  if(kind==='press'){ const html=`
+  <h2 class='title'>Rozhovor pro média</h2>
+  ${hero('🗞️')}<p class='desc'>„Jaký bude váš první krok?“ ptá se novinářka. Vaše odpověď nastaví očekávání veřejnosti.</p></div>
+  <div class='choices'>
+    <div class='choice' data-action='prologChoice' data-kind='press' data-index='0'><h3>Zdůraznit sociální spravedlnost</h3><p>Občané ocení empatii.</p></div>
+    <div class='choice' data-action='prologChoice' data-kind='press' data-index='1'><h3>Zdůraznit technologický rozvoj</h3><p>Podpora inovací a odolnosti.</p></div>
+  </div>`; return render(html); }
+  if(kind==='citizen'){ const html=`
+  <h2 class='title'>Setkání s občany</h2>
+  ${hero('🧑‍🤝‍🧑')}<p class='desc'>Na náměstí slyšíte: „Vedra nás dusí!“ „Potřebujeme dostupné bydlení!“ Jak zareagujete?</p></div>
+  <div class='choices'>
+    <div class='choice' data-action='prologChoice' data-kind='citizen' data-index='0'><h3>Stínění ulic a zelené střechy</h3><p>Zlepší mikroklima.</p></div>
+    <div class='choice' data-action='prologChoice' data-kind='citizen' data-index='1'><h3>Sociální bydlení</h3><p>Pomoc pro chudší rodiny.</p></div>
+  </div>`; return render(html); }
+}
+
+function prologChoice(kind,idx){ if(kind==='advisor'){ if(idx==0) apply({emissions:-4,budget:-6,energy:+4,resilience:+2},'Prolog: solární kurz'); else apply({emissions:+5,budget:-4,industry:+3,energy:+1},'Prolog: plyn pro průmysl'); } if(kind==='press'){ if(idx==0) apply({happiness:+3,equity:+2},'Prolog: sociální důraz'); else apply({industry:+2,resilience:+2},'Prolog: technologický důraz'); } if(kind==='citizen'){ if(idx==0) apply({resilience:+3,happiness:+2,emissions:-1},'Prolog: stínění města'); else apply({equity:+3,budget:-4},'Prolog: sociální bydlení'); } agendaIntro(); }
+
+// ===== Event delegation =====
+function bindActions(){ const root=document.getElementById('passage'); root.onclick = (e)=>{ const t=e.target.closest('[data-action]'); if(!t) return; const a=t.getAttribute('data-action'); if(a==='start'){ state.phase='game'; return agenda(); } if(a==='back'){ return agenda(); } if(a==='city'){ return showCityReport(); } if(a==='euOpen'){ return specialDiplomacy(); } if(a==='euPick'){ return euPick(t.dataset.type); } if(a==='area'){ return showArea(t.dataset.area); } if(a==='choose'){ return choosePolicy(t.dataset.area, parseInt(t.dataset.index)); } if(a==='interlude'){ const which=t.dataset.which; if(which==='comms') apply({happiness:+1},'Meziscéna: komunikace'); if(which==='tweak') apply({resilience:+1,budget:-1},'Meziscéna: drobné úpravy'); return agenda(); } if(a==='crisis'){ return applyCrisis(parseInt(t.dataset.index)); } if(a==='story'){ return applyStoryChoice(parseInt(t.dataset.turn), parseInt(t.dataset.index)); } if(a==='micro'){ return applyMicro(t.dataset.id, t.dataset.which); } if(a==='prolog'){ return prolog(t.dataset.kind); } if(a==='prologChoice'){ return prologChoice(t.dataset.kind, parseInt(t.dataset.index)); } if(a==='restart'){ return restart(); } }; }
+
+// init
+intro();
+</script>
+</body>
+</html>
